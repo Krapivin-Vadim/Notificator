@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.vadim.dto.RemindCreateDto;
+import org.vadim.dto.RemindUpdateDto;
 
 public interface ReminderController {
     @ApiResponses(value = {
@@ -54,4 +55,7 @@ public interface ReminderController {
     })
     @DeleteMapping("/{remindId}")
     ResponseEntity<Void> deleteRemind(@PathVariable @Min(1) Long remindId);
+
+    @PutMapping("/update")
+    ResponseEntity<Void> updateRemind(@RequestBody RemindUpdateDto remindUpdateDto);
 }

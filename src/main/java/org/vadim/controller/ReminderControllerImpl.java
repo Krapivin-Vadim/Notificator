@@ -12,6 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.vadim.controller.port.ReminderController;
 import org.vadim.dto.RemindCreateDto;
+import org.vadim.dto.RemindUpdateDto;
 import org.vadim.repository.ReminderRepository;
 import org.vadim.service.EmailNotificationService;
 import org.vadim.service.port.ReminderService;
@@ -41,6 +42,12 @@ public class ReminderControllerImpl implements ReminderController {
             log.error("Error during deleting quartz jobs", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+        return ResponseEntity.ok().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> updateRemind(RemindUpdateDto remindUpdateDto) {
+        reminderService.updateRemind(remindUpdateDto);
         return ResponseEntity.ok().build();
     }
 

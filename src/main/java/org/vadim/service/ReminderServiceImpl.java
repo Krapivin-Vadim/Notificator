@@ -3,8 +3,10 @@ package org.vadim.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.vadim.Job.EmailNotificationJob;
 import org.vadim.Job.NotificationType;
 import org.vadim.Job.TelegramNotificationJob;
@@ -12,17 +14,17 @@ import org.vadim.Job.port.NotificationJob;
 import org.vadim.config.security.port.SecurityUtils;
 import org.vadim.dto.RemindCreateDto;
 import org.vadim.dto.RemindCreationStatus;
+import org.vadim.dto.RemindUpdateDto;
 import org.vadim.entity.Account;
 import org.vadim.entity.Reminder;
-import org.vadim.exception.AccountNotFoundException;
-import org.vadim.exception.NotEnoughRightsException;
-import org.vadim.exception.RemindCreationException;
-import org.vadim.exception.RemindNotFoundException;
+import org.vadim.exception.*;
 import org.vadim.repository.AccountRepository;
 import org.vadim.repository.ReminderRepository;
 import org.vadim.service.port.ReminderService;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -86,6 +88,30 @@ public class ReminderServiceImpl implements ReminderService {
         log.info("Remind with id {} was deleted", remindId);
     }
 
+    @Transactional
+    @Override
+    public void updateRemind(RemindUpdateDto remindUpdateDto) {
+        Long userId = securityUtils.getAccountIdFromToken();
+        Long remindId = remindUpdateDto.id();
+        Reminder reminder = reminderRepository.findById(remindId).orElseThrow(() -> new RemindNotFoundException(remindId));
+        if (!reminder.getAccount().getId().equals(userId)) throw new NotEnoughRightsException();
+
+        OffsetDateTime newNotifyAt = remindUpdateDto.newNotifyAt();
+        if (newNotifyAt != null)
+            Stream.of(NotificationType.EMAIL, NotificationType.TELEGRAM)
+                    .forEach(type -> updateRemindNotificationTime(reminder, newNotifyAt, type));
+
+        String newTitle = remindUpdateDto.newTitle();
+        if (newTitle != null) {
+            if (!StringUtils.hasText(newTitle)) throw new NotificationServiceException(
+                    "У напоминания обязательно должно быть название", HttpStatus.BAD_REQUEST);
+            reminder.setTitle(newTitle);
+        }
+
+        String newDesc = remindUpdateDto.newDescription();
+        if (newDesc != null) reminder.setDescription(newDesc);
+    }
+
     private RemindCreationStatus createJob(Reminder reminder,
                            Class<? extends NotificationJob> notificationJobClass,
                            NotificationType notificationType) {
@@ -117,6 +143,43 @@ public class ReminderServiceImpl implements ReminderService {
     }
 
     private JobKey buildJobKey(Long userId, Long remindId, NotificationType type){
-        return JobKey.jobKey(remindId.toString(), userId.toString() + "_" + type);
+        AbstractKey key = buildAbstractKey(userId, remindId, type);
+        return JobKey.jobKey(key.name, key.group);
     }
+
+    private TriggerKey buildTriggerKey(Long userId, Long remindId, NotificationType type){
+        AbstractKey key = buildAbstractKey(userId, remindId, type);
+        return TriggerKey.triggerKey(key.name, key.group);
+    }
+
+    private AbstractKey buildAbstractKey(Long userId, Long remindId, NotificationType type){
+        return new AbstractKey(remindId.toString(), userId.toString() + "_" + type);
+    }
+
+    private void updateRemindNotificationTime(Reminder reminder, OffsetDateTime newNotifyAt, NotificationType type) {
+        TriggerKey key = buildTriggerKey(
+                reminder.getAccount().getId(),
+                reminder.getId(),
+                type
+        );
+
+        try {
+            Trigger trigger = scheduler.getTrigger(key);
+
+            Trigger newTrigger = TriggerBuilder.newTrigger()
+                    .startAt(newNotifyAt.toInstant())
+                    .build();
+
+            scheduler.rescheduleJob(key, newTrigger);
+        } catch (SchedulerException e) {
+            log.error("Quartz scheduler error while remind update");
+            throw new RemindUpdateException(reminder.getId());
+        }
+
+    }
+
+    private record AbstractKey(
+            String name,
+            String group
+    ){}
 }

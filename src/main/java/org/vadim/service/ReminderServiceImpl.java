@@ -97,9 +97,11 @@ public class ReminderServiceImpl implements ReminderService {
         if (!reminder.getAccount().getId().equals(userId)) throw new NotEnoughRightsException();
 
         OffsetDateTime newNotifyAt = remindUpdateDto.newNotifyAt();
-        if (newNotifyAt != null)
+        if (newNotifyAt != null) {
             Stream.of(NotificationType.EMAIL, NotificationType.TELEGRAM)
                     .forEach(type -> updateRemindNotificationTime(reminder, newNotifyAt, type));
+            reminder.setNotifyTime(newNotifyAt.toInstant());
+        }
 
         String newTitle = remindUpdateDto.newTitle();
         if (newTitle != null) {
@@ -118,9 +120,7 @@ public class ReminderServiceImpl implements ReminderService {
         log.info("Creating new {} notification job for remind {}", notificationType, reminder.getId());
         JobKey jobKey = buildJobKey(reminder.getAccount().getId(), reminder.getId(), notificationType);
 
-        TriggerKey triggerKey = new TriggerKey(
-                reminder.getId().toString(),
-                reminder.getAccount().getId() + "_" + notificationType);
+        TriggerKey triggerKey = buildTriggerKey(reminder.getAccount().getId(), reminder.getId(), notificationType);
 
         JobDetail jobDetail = JobBuilder.newJob(notificationJobClass)
                 .withIdentity(jobKey)
@@ -164,8 +164,6 @@ public class ReminderServiceImpl implements ReminderService {
         );
 
         try {
-            Trigger trigger = scheduler.getTrigger(key);
-
             Trigger newTrigger = TriggerBuilder.newTrigger()
                     .startAt(newNotifyAt.toInstant())
                     .build();

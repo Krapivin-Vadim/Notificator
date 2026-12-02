@@ -5,10 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.*;
 import org.vadim.dto.RemindCreateDto;
 import org.vadim.dto.RemindUpdateDto;
 
@@ -31,7 +28,7 @@ public interface ReminderController {
                     description = "Ошибка создания нотификаций / неизвестная ошибка"
             )
     })
-    @PutMapping("/create")
+    @PostMapping("/create")
     ResponseEntity<Void> createNewRemind(@Validated(value = RemindCreateDto.RemindGroupSequenceValidation.class)
                                                 @RequestBody RemindCreateDto reminderCreateDto);
 

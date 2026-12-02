@@ -27,7 +27,7 @@ import java.time.OffsetDateTime;
 public class ReminderControllerImpl implements ReminderController {
     private final ReminderService reminderService;
 
-    @PutMapping("/create")
+    @Override
     public ResponseEntity<Void> createNewRemind(@Validated(value = RemindCreateDto.RemindGroupSequenceValidation.class)
                                                     @RequestBody RemindCreateDto reminderCreateDto){
         reminderService.createRemind(reminderCreateDto);
